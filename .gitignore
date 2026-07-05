@@ -1,0 +1,7 @@
+.DS_Store
+.env
+backend/.env
+runtime/
+frontend
+docs
+AGENTS.md
