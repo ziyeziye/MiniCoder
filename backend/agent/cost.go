@@ -12,6 +12,7 @@ var pricingPerMillionTokens = map[string][2]float64{
 	"qwen-max":          {0.78, 3.9},
 }
 
+// EstimateCostUSD 用静态价格表粗略估算费用；未知模型返回 ok=false，由 CLI 决定展示方式。
 func EstimateCostUSD(model string, promptTokens, completionTokens int) (float64, bool) {
 	rates, ok := pricingPerMillionTokens[model]
 	if !ok {

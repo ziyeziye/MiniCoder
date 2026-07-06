@@ -12,6 +12,7 @@ import (
 
 const defaultReadLimit = 2000
 
+// ReadFileTool 按行读取文本文件，并返回带行号的内容，方便模型做精确编辑。
 type ReadFileTool struct {
 	BaseTool
 }
@@ -22,10 +23,12 @@ type readFileArgs struct {
 	Limit  int    `json:"limit"`
 }
 
+// NewReadFileTool 创建只读文件工具。
 func NewReadFileTool(workspace *Workspace) *ReadFileTool {
 	return &ReadFileTool{BaseTool: BaseTool{Workspace: workspace}}
 }
 
+// NewReadFileToolWithTracker 创建带变更追踪引用的读文件工具，保持工具集构造方式一致。
 func NewReadFileToolWithTracker(workspace *Workspace, tracker *ChangeTracker) *ReadFileTool {
 	return &ReadFileTool{BaseTool: BaseTool{Workspace: workspace, Tracker: tracker}}
 }
@@ -60,12 +63,14 @@ func (t *ReadFileTool) Execute(ctx context.Context, raw string) string {
 	}
 	defer file.Close()
 
+	// offset 使用 1-based 行号，和 CLI 展示、编辑定位习惯保持一致。
 	offset := args.Offset
 	if offset <= 0 {
 		offset = 1
 	}
 	limit := args.Limit
 	if limit <= 0 || limit > defaultReadLimit {
+		// 默认限制读取行数，避免一次把大文件塞进模型上下文。
 		limit = defaultReadLimit
 	}
 
@@ -83,6 +88,7 @@ func (t *ReadFileTool) Execute(ctx context.Context, raw string) string {
 		if len(lines) >= limit {
 			break
 		}
+		// 固定宽度行号让模型引用代码片段时更容易定位，也让终端输出更易扫读。
 		lines = append(lines, fmt.Sprintf("%6d\t%s", lineNo, scanner.Text()))
 	}
 	if err := scanner.Err(); err != nil {

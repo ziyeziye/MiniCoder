@@ -8,6 +8,7 @@ import (
 	"mini-coder/agent/tools"
 )
 
+// SystemPrompt 动态注入工作目录、系统信息和工具说明，避免提示词与实际工具集脱节。
 func SystemPrompt(workspace string, toolSet []tools.Tool) string {
 	var list strings.Builder
 	for _, tool := range toolSet {

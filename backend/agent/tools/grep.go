@@ -15,6 +15,7 @@ import (
 
 const maxGrepMatches = 200
 
+// GrepTool 用正则搜索工作区文本文件，输出路径、行号和命中行。
 type GrepTool struct {
 	BaseTool
 }
@@ -25,10 +26,12 @@ type grepArgs struct {
 	Glob    string `json:"glob"`
 }
 
+// NewGrepTool 创建正则搜索工具。
 func NewGrepTool(workspace *Workspace) *GrepTool {
 	return &GrepTool{BaseTool: BaseTool{Workspace: workspace}}
 }
 
+// NewGrepToolWithTracker 创建带共享依赖的正则搜索工具。
 func NewGrepToolWithTracker(workspace *Workspace, tracker *ChangeTracker) *GrepTool {
 	return &GrepTool{BaseTool: BaseTool{Workspace: workspace, Tracker: tracker}}
 }
@@ -53,6 +56,7 @@ func (t *GrepTool) Execute(ctx context.Context, raw string) string {
 	if strings.TrimSpace(args.Pattern) == "" {
 		return ErrorResult("pattern is required")
 	}
+	// pattern 使用 regexp.Compile 提前校验，正则错误会直接反馈给模型，方便它修正查询。
 	re, err := regexp.Compile(args.Pattern)
 	if err != nil {
 		return ErrorResult("compile pattern: %v", err)
@@ -69,6 +73,7 @@ func (t *GrepTool) Execute(ctx context.Context, raw string) string {
 
 	var matches []string
 	visit := func(path string) error {
+		// glob 参数只匹配文件名，适合快速限定 *.go、*.md 这类常见范围。
 		if args.Glob != "" {
 			ok, matchErr := filepath.Match(args.Glob, filepath.Base(path))
 			if matchErr != nil {
@@ -80,6 +85,7 @@ func (t *GrepTool) Execute(ctx context.Context, raw string) string {
 		}
 		file, openErr := os.Open(path)
 		if openErr != nil {
+			// 搜索工具遇到单个不可读文件时跳过，避免一个权限问题中断整个代码库搜索。
 			return nil
 		}
 		defer file.Close()
@@ -94,6 +100,7 @@ func (t *GrepTool) Execute(ctx context.Context, raw string) string {
 			if re.MatchString(line) {
 				matches = append(matches, fmt.Sprintf("%s:%d:%s", t.Workspace.Relative(path), lineNo, line))
 				if len(matches) >= maxGrepMatches {
+					// 命中足够多时停止遍历，避免搜索结果反而淹没真正有用的上下文。
 					return fs.SkipAll
 				}
 			}
@@ -102,6 +109,7 @@ func (t *GrepTool) Execute(ctx context.Context, raw string) string {
 	}
 
 	if !info.IsDir() {
+		// path 指向文件时只搜索这个文件；指向目录时递归遍历并跳过常见生成目录。
 		if err := visit(root); err != nil && err != fs.SkipAll {
 			return ErrorResult("grep file: %v", err)
 		}

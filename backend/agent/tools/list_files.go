@@ -13,6 +13,7 @@ import (
 
 const maxListedFiles = 300
 
+// ListFilesTool 枚举工作区文件，适合在未知项目结构时先建立目录认知。
 type ListFilesTool struct {
 	BaseTool
 }
@@ -22,10 +23,12 @@ type listFilesArgs struct {
 	Pattern string `json:"pattern"`
 }
 
+// NewListFilesTool 创建文件列表工具。
 func NewListFilesTool(workspace *Workspace) *ListFilesTool {
 	return &ListFilesTool{BaseTool: BaseTool{Workspace: workspace}}
 }
 
+// NewListFilesToolWithTracker 创建带共享依赖的文件列表工具。
 func NewListFilesToolWithTracker(workspace *Workspace, tracker *ChangeTracker) *ListFilesTool {
 	return &ListFilesTool{BaseTool: BaseTool{Workspace: workspace, Tracker: tracker}}
 }
@@ -98,6 +101,7 @@ func (t *ListFilesTool) Execute(ctx context.Context, raw string) string {
 	return TruncateOutput(result, t.outputLimit())
 }
 
+// shouldSkipDir 跳过依赖、构建产物和 IDE 缓存目录，提升搜索速度并降低上下文噪音。
 func shouldSkipDir(name string) bool {
 	switch name {
 	case ".git", "node_modules", "vendor", ".idea", ".vscode", "dist", "build", "tmp", ".cache":

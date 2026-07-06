@@ -14,6 +14,7 @@ import (
 
 const maxGlobMatches = 100
 
+// GlobTool 在工作区内按 glob 模式找文件，适合先缩小阅读范围。
 type GlobTool struct {
 	BaseTool
 }
@@ -23,6 +24,7 @@ type globArgs struct {
 	Path    string `json:"path"`
 }
 
+// NewGlobTool 创建 glob 文件搜索工具。
 func NewGlobTool(workspace *Workspace, tracker *ChangeTracker) *GlobTool {
 	return &GlobTool{BaseTool: BaseTool{Workspace: workspace, Tracker: tracker}}
 }
@@ -46,6 +48,7 @@ func (t *GlobTool) Execute(ctx context.Context, raw string) string {
 	if strings.TrimSpace(args.Pattern) == "" {
 		return ErrorResult("pattern is required")
 	}
+	// path 允许把搜索范围缩小到某个目录；为空时 Resolve 会回到 workspace 根目录。
 	base, err := t.Workspace.Resolve(args.Path)
 	if err != nil {
 		return ErrorResult("%v", err)
@@ -75,10 +78,12 @@ func (t *GlobTool) Execute(ctx context.Context, raw string) string {
 	return TruncateOutput(result, t.outputLimit())
 }
 
+// recursiveGlob 手动遍历目录以支持 ** 风格模式，并跳过常见的大型生成目录。
 func recursiveGlob(ctx context.Context, base, pattern string, workspace *Workspace) ([]string, error) {
 	var matches []string
 	err := filepath.WalkDir(base, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
+			// 遍历中遇到单个不可读路径时跳过，搜索工具应尽量返回已有结果，而不是整体失败。
 			return nil
 		}
 		if err := ctx.Err(); err != nil {
@@ -106,6 +111,7 @@ func recursiveGlob(ctx context.Context, base, pattern string, workspace *Workspa
 	if err != nil {
 		return nil, err
 	}
+	// 最近修改的文件通常更相关；时间相同再按路径排序，保证结果稳定。
 	sort.Slice(matches, func(i, j int) bool {
 		left, leftErr := os.Stat(matches[i])
 		right, rightErr := os.Stat(matches[j])
@@ -117,6 +123,7 @@ func recursiveGlob(ctx context.Context, base, pattern string, workspace *Workspa
 	return matches, nil
 }
 
+// matchGlob 将 ** 做兼容转换，弥补 filepath.Match 不直接支持递归通配的限制。
 func matchGlob(pattern, rel string) (bool, error) {
 	rel = filepath.ToSlash(rel)
 	pattern = filepath.ToSlash(pattern)
